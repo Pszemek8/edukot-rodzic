@@ -49,9 +49,15 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
 .cats .add{border-style:dashed}
 .foot{text-align:center;color:var(--muted);padding:24px;font-size:15px}
 @media(max-width:600px){.wrap{padding:12px}header h1{font-size:29px}}
+.maintenance-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(23,24,39,.94);color:#fff;text-align:center}
+.maintenance-box{width:min(560px,100%);padding:30px 24px;border:1px solid #ffffff44;border-radius:22px;background:#ffffff14;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.maintenance-box .icon{font-size:54px}.maintenance-box h2{color:#fff;font-size:34px}.maintenance-box p{font-size:20px;line-height:1.45}
 </style>
 </head>
 <body>
+<div id="maintenanceScreen" class="maintenance-screen hidden" role="alert" aria-live="assertive">
+  <div class="maintenance-box"><div class="icon">🛠️</div><h2>Przerwa techniczna</h2><p id="maintenanceText">Przepraszamy, naprawiamy błędy. Aplikacja może chwilowo nie działać.</p><p>Spróbuj ponownie za chwilę. 🐾</p></div>
+</div>
 <header>
   <img class="logo" src="/icons/edukot-parent.png" alt="Logo EduKot – panel rodzica">
   <div><h1>EduKot 3.0.0</h1><small>Nauka z pazurem! · Panel rodzica</small></div>
@@ -484,6 +490,18 @@ async function loadApprovedSession(showFeedback){
 
 if(getActiveSession())loadApprovedSession();
 else showConnect(false);
+
+async function checkMaintenance(){
+  try{
+    const r=await fetch(API_BASE+'/api/maintenance',{cache:'no-store'});
+    if(!r.ok)return;
+    const state=await r.json();
+    $('#maintenanceScreen').classList.toggle('hidden',!state.enabled);
+    if(state.message)$('#maintenanceText').textContent=state.message;
+  }catch{}
+}
+checkMaintenance();
+setInterval(checkMaintenance,10000);
 
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 </script>
