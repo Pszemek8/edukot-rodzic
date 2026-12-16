@@ -48,6 +48,7 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
 .cats button.active{background:var(--blue);color:white;border-color:var(--blue)}
 .cats .add{border-style:dashed}
 .foot{text-align:center;color:var(--muted);padding:24px;font-size:15px}
+.ai-chat{display:flex;flex-direction:column;gap:12px}.ai-log{display:flex;flex-direction:column;gap:9px;max-height:52vh;overflow:auto}.ai-msg{padding:11px 14px;border-radius:13px;max-width:95%;white-space:pre-wrap;line-height:1.4}.ai-msg.user{align-self:flex-end;background:var(--blue);color:white}.ai-msg.bot{align-self:flex-start;background:var(--paper);border:1px solid var(--line)}.ai-form{display:flex;gap:8px;align-items:flex-end}.ai-form textarea{min-height:48px;max-height:130px;resize:vertical}.ai-form button{flex-shrink:0}.ai-quick{display:flex;gap:7px;flex-wrap:wrap}.ai-quick button{border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);padding:7px 11px}
 @media(max-width:600px){.wrap{padding:12px}header h1{font-size:29px}}
 .maintenance-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(23,24,39,.94);color:#fff;text-align:center}
 .maintenance-box{width:min(560px,100%);padding:30px 24px;border:1px solid #ffffff44;border-radius:22px;background:#ffffff14;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
@@ -132,6 +133,7 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
     <button data-tab="remarks" type="button">⭐ Uwagi</button>
     <button data-tab="tests" type="button">📝 Sprawdziany</button>
     <button data-tab="plan" type="button">🗓️ Plan</button>
+    <button data-tab="ai" type="button">🐱 Pomocnik AI</button>
   </div>
   <div id="content" class="card"></div>
 </section>
@@ -144,6 +146,8 @@ const $=s=>document.querySelector(s);
 let parentData=null;
 let currentTab='grades';
 let addingExtra=false;
+let aiMessages=[];
+let aiBusy=false;
 
 const API_BASE=(()=>{try{return localStorage.getItem('edukot-api-base')}catch{return null}})()||'https://edukot-nauczyciel.vercel.app';
 const SESSIONS_KEY='edukot-parent-sessions'; // [{session, childId, childName, emoji}]
@@ -343,6 +347,37 @@ $('#logoutOne').onclick=()=>{
 $('#addCat').onclick=()=>showConnect(true);
 $('#refreshData').onclick=()=>loadApprovedSession(true);
 
+$('#content').addEventListener('click',e=>{
+  const quick=e.target.closest('button[data-ai-prompt]');
+  if(quick){const input=$('#parentAiInput');if(input){input.value=quick.dataset.aiPrompt;input.focus();}}
+});
+$('#content').addEventListener('submit',async e=>{
+  if(e.target.id!=='parentAiForm')return;
+  e.preventDefault();
+  if(aiBusy)return;
+  const input=$('#parentAiInput');
+  const prompt=input?.value.trim();
+  if(!prompt)return;
+  aiMessages.push({role:'user',content:prompt});
+  aiBusy=true;
+  renderTab('ai');
+  const status=$('#parentAiStatus');if(status)status.textContent='EduKot AI pisze…';
+  try{
+    const response=await fetch(API_BASE+'/api/ai',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({mode:'parent',messages:aiMessages})
+    });
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Nie udało się uzyskać odpowiedzi.');
+    aiMessages.push({role:'assistant',content:data.reply});
+  }catch(err){
+    aiMessages.push({role:'assistant',content:'Nie udało się połączyć z pomocnikiem: '+err.message});
+  }finally{
+    aiBusy=false;
+    renderTab('ai');
+  }
+});
+
 $('#tabs').addEventListener('click',e=>{
   const b=e.target.closest('button[data-tab]');
   if(!b)return;
@@ -413,8 +448,11 @@ function renderTab(tab){
     html=plan.length
       ?plan.map(x=>`<div class="item"><strong>${esc(x.day||'')}</strong> · ${esc(x.time||'')} · ${esc(x.topic||x.subject||'')}</div>`).join('')
       :'<p class="muted">Brak planu lekcji.</p>';
+  }else if(tab==='ai'){
+    html=`<div class="ai-chat"><div><h2>🐱 EduKot AI dla rodzica</h2><p class="muted">Zapytaj o naukę, motywację, szkolne sprawy lub rozmowę z nauczycielem. Asystent nie widzi automatycznie danych z dziennika.</p></div><div class="ai-quick"><button type="button" data-ai-prompt="Jak mogę pomóc dziecku przygotować się do sprawdzianu?">📚 Nauka do sprawdzianu</button><button type="button" data-ai-prompt="Jak spokojnie porozmawiać z nauczycielem o trudnościach dziecka?">💬 Rozmowa z nauczycielem</button><button type="button" data-ai-prompt="Podaj pomysły na motywowanie dziecka do nauki bez presji.">⭐ Motywacja</button></div><div class="ai-log" id="aiLog" aria-live="polite">${aiMessages.length?aiMessages.map(m=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}">${esc(m.content)}</div>`).join(''):'<div class="notice">Cześć! Jestem pomocnikiem EduKot dla rodziców. W czym mogę pomóc? 🐾</div>'}</div><form class="ai-form" id="parentAiForm"><textarea id="parentAiInput" maxlength="4000" placeholder="Napisz pytanie…" required></textarea><button class="btn primary" type="submit" ${aiBusy?'disabled':''}>Wyślij</button></form><p class="muted" id="parentAiStatus">Nie wpisuj danych osobowych dziecka ani innych wrażliwych informacji.</p></div>`;
   }
   $('#content').innerHTML=html;
+  if(tab==='ai')$('#aiLog')?.scrollTo(0,$('#aiLog').scrollHeight);
 }
 
 async function loadApprovedSession(showFeedback){
