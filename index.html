@@ -359,13 +359,21 @@ $('#content').addEventListener('submit',async e=>{
   const prompt=input?.value.trim();
   if(!prompt)return;
   aiMessages.push({role:'user',content:prompt});
+  const child=parentData?.child||{};
+  const attendance=Object.entries(parentData?.attendance||{}).map(([date,day])=>({date,status:attLabel(day?.[child.id])})).slice(-40);
+  const journalContext={
+    child:{name:child.name||'Kotek',class:parentData?.klass||'',grades:(Array.isArray(child.grades)?child.grades:[]).slice(-50).map(g=>({value:g.value,subject:g.subject,date:g.date,note:g.note})),remarks:(Array.isArray(child.remarks)?child.remarks:[]).slice(-30).map(x=>({type:x.type,text:x.text||x.note,date:x.date})),points:child.points||{}},
+    attendance,
+    tests:(Array.isArray(parentData?.tests)?parentData.tests:[]).slice(-30).map(x=>({title:x.title||x.topic,subject:x.subject,date:x.date})),
+    timetable:(Array.isArray(parentData?.timetable)?parentData.timetable:[]).slice(0,50).map(x=>({day:x.day,time:x.time,subject:x.topic||x.subject}))
+  };
   aiBusy=true;
   renderTab('ai');
   const status=$('#parentAiStatus');if(status)status.textContent='EduKot AI pisze…';
   try{
     const response=await fetch(API_BASE+'/api/ai',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({mode:'parent',messages:aiMessages})
+      body:JSON.stringify({mode:'parent',messages:aiMessages,journalContext})
     });
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||'Nie udało się uzyskać odpowiedzi.');
@@ -449,7 +457,7 @@ function renderTab(tab){
       ?plan.map(x=>`<div class="item"><strong>${esc(x.day||'')}</strong> · ${esc(x.time||'')} · ${esc(x.topic||x.subject||'')}</div>`).join('')
       :'<p class="muted">Brak planu lekcji.</p>';
   }else if(tab==='ai'){
-    html=`<div class="ai-chat"><div><h2>🐱 EduKot AI dla rodzica</h2><p class="muted">Zapytaj o naukę, motywację, szkolne sprawy lub rozmowę z nauczycielem. Asystent nie widzi automatycznie danych z dziennika.</p></div><div class="ai-quick"><button type="button" data-ai-prompt="Jak mogę pomóc dziecku przygotować się do sprawdzianu?">📚 Nauka do sprawdzianu</button><button type="button" data-ai-prompt="Jak spokojnie porozmawiać z nauczycielem o trudnościach dziecka?">💬 Rozmowa z nauczycielem</button><button type="button" data-ai-prompt="Podaj pomysły na motywowanie dziecka do nauki bez presji.">⭐ Motywacja</button></div><div class="ai-log" id="aiLog" aria-live="polite">${aiMessages.length?aiMessages.map(m=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}">${esc(m.content)}</div>`).join(''):'<div class="notice">Cześć! Jestem pomocnikiem EduKot dla rodziców. W czym mogę pomóc? 🐾</div>'}</div><form class="ai-form" id="parentAiForm"><textarea id="parentAiInput" maxlength="4000" placeholder="Napisz pytanie…" required></textarea><button class="btn primary" type="submit" ${aiBusy?'disabled':''}>Wyślij</button></form><p class="muted" id="parentAiStatus">Nie wpisuj danych osobowych dziecka ani innych wrażliwych informacji.</p></div>`;
+    html=`<div class="ai-chat"><div><h2>🐱 EduKot AI dla rodzica</h2><p class="muted">Asystent korzysta z danych aktualnie wybranego dziecka: ocen, obecności, uwag, sprawdzianów i planu.</p></div><div class="ai-quick"><button type="button" data-ai-prompt="Jak mogę pomóc dziecku przygotować się do sprawdzianu?">📚 Nauka do sprawdzianu</button><button type="button" data-ai-prompt="Jak spokojnie porozmawiać z nauczycielem o trudnościach dziecka?">💬 Rozmowa z nauczycielem</button><button type="button" data-ai-prompt="Podaj pomysły na motywowanie dziecka do nauki bez presji.">⭐ Motywacja</button></div><div class="ai-log" id="aiLog" aria-live="polite">${aiMessages.length?aiMessages.map(m=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}">${esc(m.content)}</div>`).join(''):'<div class="notice">Cześć! Jestem pomocnikiem EduKot dla rodziców. W czym mogę pomóc? 🐾</div>'}</div><form class="ai-form" id="parentAiForm"><textarea id="parentAiInput" maxlength="4000" placeholder="Napisz pytanie…" required></textarea><button class="btn primary" type="submit" ${aiBusy?'disabled':''}>Wyślij</button></form><p class="muted" id="parentAiStatus">Nie wpisuj danych osobowych dziecka ani innych wrażliwych informacji.</p></div>`;
   }
   $('#content').innerHTML=html;
   if(tab==='ai')$('#aiLog')?.scrollTo(0,$('#aiLog').scrollHeight);
