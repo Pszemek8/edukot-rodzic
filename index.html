@@ -513,7 +513,8 @@ function renderTab(tab){
     html=`<div class="ai-chat"><div><h2>🐱 EduKot AI dla rodzica</h2><p class="muted">Asystent korzysta z danych aktualnie wybranego dziecka: ocen, obecności, uwag, sprawdzianów i planu.</p></div><div class="ai-quick"><button type="button" data-ai-prompt="Jak mogę pomóc dziecku przygotować się do sprawdzianu?">📚 Nauka do sprawdzianu</button><button type="button" data-ai-prompt="Jak spokojnie porozmawiać z nauczycielem o trudnościach dziecka?">💬 Rozmowa z nauczycielem</button><button type="button" data-ai-prompt="Podaj pomysły na motywowanie dziecka do nauki bez presji.">⭐ Motywacja</button></div><div class="ai-log" id="aiLog" aria-live="polite">${aiMessages.length?aiMessages.map(m=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}">${esc(m.content)}</div>`).join(''):'<div class="notice">Cześć! Jestem pomocnikiem EduKot dla rodziców. W czym mogę pomóc? 🐾</div>'}</div><form class="ai-form" id="parentAiForm"><textarea id="parentAiInput" maxlength="4000" placeholder="Napisz pytanie…" required></textarea><button class="btn primary" type="submit" ${aiBusy?'disabled':''}>Wyślij</button></form><p class="muted" id="parentAiStatus">Nie wpisuj danych osobowych dziecka ani innych wrażliwych informacji.</p></div>`;
   }
   $('#content').innerHTML=html;
-  if(tab==='ai')$('#aiLog')?.scrollTo(0,$('#aiLog').scrollHeight);\n  if(tab==='messages')loadParentMessages();
+  if(tab==='ai')$('#aiLog')?.scrollTo(0,$('#aiLog').scrollHeight);
+  if(tab==='messages')loadParentMessages();
 }
 
 async function loadApprovedSession(showFeedback){
