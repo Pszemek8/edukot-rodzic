@@ -380,11 +380,19 @@ $('#content').addEventListener('submit',async e=>{
 });
 
 async function refreshParentTeacher(){
-  const session=getActiveSession();if(!session)return;
-  try{const r=await fetch(API_BASE+'/api/parent',{headers:{'Accept':'application/json','x-parent-session':session},cache:'no-store'});if(!r.ok)return;const d=await r.json();parentData={...parentData,teacherName:d.teacherName||''};const label=$('#parentTeacherDirectory');if(label)label.innerHTML='<strong>👩‍🏫 Nauczyciel prowadzący</strong><div>'+esc(parentData.teacherName||'Nauczyciel nie ustawił jeszcze imienia.')+'</div><small class="muted">Lista aktualizuje się automatycznie.</small>';const input=$('#parentTeacherName');if(input){input.value=parentData.teacherName||input.value;input.readOnly=!!parentData.teacherName;}}
-  catch{}
+  const active=getActiveSession();if(!active)return;
+  try{
+    const sessions=loadSessions();
+    const profiles=await Promise.all(sessions.map(async s=>{
+      try{const r=await fetch(API_BASE+'/api/parent',{headers:{'Accept':'application/json','x-parent-session':s.session},cache:'no-store'});if(!r.ok)return null;const d=await r.json();if(s.session===active)parentData={...parentData,...d};return {childName:d.child?.name||s.childName||'Dziecko',teacherName:d.teacherName||''};}catch{return null}
+    }));
+    const entries=profiles.filter(x=>x&&x.teacherName);
+    const label=$('#parentTeacherDirectory');
+    if(label)label.innerHTML='<strong>👩‍🏫 Lista nauczycieli</strong>'+(entries.length?entries.map(x=>'<div>'+esc(x.teacherName)+' <small class="muted">· '+esc(x.childName)+'</small></div>').join(''):'<div>Nauczyciele nie ustawili jeszcze swoich imion.</div>')+'<small class="muted">Lista aktualizuje się automatycznie.</small>';
+    const input=$('#parentTeacherName');if(input){input.value=parentData?.teacherName||input.value;input.readOnly=!!parentData?.teacherName;}
+  }catch{}
 }
-setInterval(()=>{if(currentTab==='messages'){refreshParentTeacher();loadParentMessages();}},20000);
+setInterval(()=>{if(currentTab==='messages')loadParentMessages();},20000);
 
 async function loadParentMessages(){
   if(currentTab!=='messages'||!getActiveSession())return;
