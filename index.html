@@ -57,7 +57,7 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
 </head>
 <body>
 <div id="maintenanceScreen" class="maintenance-screen hidden" role="alert" aria-live="assertive">
-  <div class="maintenance-box"><div class="icon">🛠️</div><h2>Przerwa techniczna</h2><p id="maintenanceText">Przepraszamy, naprawiamy błędy. Aplikacja może chwilowo nie działać.</p><p>Spróbuj ponownie za chwilę. 🐾</p></div>
+  <div class="maintenance-box"><div class="icon" id="maintenanceEmoji">🛠️</div><h2 id="maintenanceTitle">Przerwa techniczna</h2><p id="maintenanceText">Przepraszamy, naprawiamy błędy. Aplikacja może chwilowo nie działać.</p><p id="maintenanceFooter">Spróbuj ponownie za chwilę. 🐾</p></div>
 </div>
 <header>
   <img class="logo" src="/icons/edukot-parent.png" alt="Logo EduKot – panel rodzica">
@@ -633,7 +633,10 @@ async function checkMaintenance(){
     if(!r.ok)return;
     const state=await r.json();
     $('#maintenanceScreen').classList.toggle('hidden',!state.enabled);
-    if(state.message)$('#maintenanceText').textContent=state.message;
+    $('#maintenanceEmoji').textContent=state.emoji||'🛠️';
+    $('#maintenanceTitle').textContent=state.title||'Przerwa techniczna';
+    $('#maintenanceText').textContent=state.message||'';
+    $('#maintenanceFooter').textContent=state.footer||'';
   }catch{}
 }
 checkMaintenance();
