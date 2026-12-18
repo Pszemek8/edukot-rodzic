@@ -516,9 +516,10 @@ function renderTab(tab){
       :'<p class="muted">Brak planu lekcji.</p>';
   }else if(tab==='messages'){
     const parentName=parentData?.parentName||'';
-    html=`<div><h2>✉️ Wiadomości do nauczyciela</h2><p class="muted">Wyślij krótką wiadomość do nauczyciela i sprawdzaj odpowiedzi. Nie wpisuj tu haseł ani wrażliwych danych.</p>
+    const teacherName=parentData?.teacherName||'';
+    html=`<div><h2>✉️ Wiadomości do nauczyciela</h2><div class="item" id="parentTeacherDirectory"><strong>👩‍🏫 Nauczyciel prowadzący</strong><div>${esc(teacherName||'Nauczyciel nie ustawił jeszcze imienia.')}</div><small class="muted">Lista aktualizuje się automatycznie.</small></div><p class="muted">Wyślij krótką wiadomość do nauczyciela i sprawdzaj odpowiedzi. Nie wpisuj tu haseł ani wrażliwych danych.</p>
       <form id="parentMessageForm">
-        <label for="parentTeacherName">Imię nauczyciela</label><input id="parentTeacherName" maxlength="60" required placeholder="Np. Anna">
+        <label for="parentTeacherName">Do nauczyciela</label><input id="parentTeacherName" maxlength="80" required placeholder="Nauczyciel ustawi imię w swoim panelu">
         <label for="parentMessageSubject">Temat</label><input id="parentMessageSubject" maxlength="120" required placeholder="Np. Pytanie o pracę domową">
         <label for="parentMessageBody">Wiadomość</label><textarea id="parentMessageBody" maxlength="5000" rows="5" required placeholder="Napisz wiadomość…"></textarea>
         <p><button class="btn primary" type="submit">Wyślij wiadomość</button></p><p id="parentMessageStatus" class="muted" aria-live="polite"></p>
