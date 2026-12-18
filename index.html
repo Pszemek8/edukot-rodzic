@@ -135,6 +135,7 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
     <button data-tab="plan" type="button">🗓️ Plan</button>
     <button data-tab="ai" type="button">🐱 Pomocnik AI</button>
     <button data-tab="messages" type="button">✉️ Wiadomości</button>
+    <button data-tab="settings" type="button">⚙️ Ustawienia</button>
   </div>
   <div id="content" class="card"></div>
 </section>
@@ -395,6 +396,20 @@ async function loadParentMessages(){
 }
 
 $('#content').addEventListener('submit',async e=>{
+  if(e.target.id==='parentNameSettings'){
+    e.preventDefault();
+    const status=$('#parentNameStatus');
+    try{
+      const session=getActiveSession();
+      const r=await fetch(API_BASE+'/api/parent',{method:'POST',headers:{'Content-Type':'application/json','x-parent-session':session},body:JSON.stringify({action:'update-parent-name',parentName:$('#newParentName').value.trim()})});
+      const d=await r.json();
+      if(!r.ok)throw Error(d.error||'Nie udało się zapisać imienia');
+      parentData.parentName=d.parentName;
+      saveSessions(loadSessions().map(x=>x.session===session?{...x,parentName:d.parentName}:x));
+      status.textContent='✅ Imię zapisane dla tego kodu.';
+    }catch(error){status.textContent='❌ '+error.message;}
+    return;
+  }
   if(e.target.id!=='parentAiForm')return;
   e.preventDefault();
   if(aiBusy)return;
@@ -509,6 +524,8 @@ function renderTab(tab){
         <p><button class="btn primary" type="submit">Wyślij wiadomość</button></p><p id="parentMessageStatus" class="muted" aria-live="polite"></p>
       </form>
       <hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h2>📥 Odebrane</h2><div id="parentInbox"><p class="muted">Ładowanie skrzynki…</p></div></div>`;
+  }else if(tab==='settings'){
+    html=`<div><h2>⚙️ Ustawienia konta rodzica</h2><p class="muted">To imię jest przypisane do kodu zaproszenia i będzie widoczne dla nauczyciela w wiadomościach.</p><form id="parentNameSettings"><label for="newParentName">Imię lub nazwa opiekuna</label><input id="newParentName" maxlength="80" minlength="2" required value="${esc(parentData?.parentName||'')}"><p><button class="btn primary" type="submit">Zapisz imię</button></p><p id="parentNameStatus" class="muted" aria-live="polite"></p></form></div>`;
   }else if(tab==='ai'){
     html=`<div class="ai-chat"><div><h2>🐱 EduKot AI dla rodzica</h2><p class="muted">Asystent korzysta z danych aktualnie wybranego dziecka: ocen, obecności, uwag, sprawdzianów i planu.</p></div><div class="ai-quick"><button type="button" data-ai-prompt="Jak mogę pomóc dziecku przygotować się do sprawdzianu?">📚 Nauka do sprawdzianu</button><button type="button" data-ai-prompt="Jak spokojnie porozmawiać z nauczycielem o trudnościach dziecka?">💬 Rozmowa z nauczycielem</button><button type="button" data-ai-prompt="Podaj pomysły na motywowanie dziecka do nauki bez presji.">⭐ Motywacja</button></div><div class="ai-log" id="aiLog" aria-live="polite">${aiMessages.length?aiMessages.map(m=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}">${esc(m.content)}</div>`).join(''):'<div class="notice">Cześć! Jestem pomocnikiem EduKot dla rodziców. W czym mogę pomóc? 🐾</div>'}</div><form class="ai-form" id="parentAiForm"><textarea id="parentAiInput" maxlength="4000" placeholder="Napisz pytanie…" required></textarea><button class="btn primary" type="submit" ${aiBusy?'disabled':''}>Wyślij</button></form><p class="muted" id="parentAiStatus">Nie wpisuj danych osobowych dziecka ani innych wrażliwych informacji.</p></div>`;
   }
