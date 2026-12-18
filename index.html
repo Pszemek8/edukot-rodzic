@@ -384,6 +384,8 @@ async function refreshParentTeacher(){
   try{const r=await fetch(API_BASE+'/api/parent',{headers:{'Accept':'application/json','x-parent-session':session},cache:'no-store'});if(!r.ok)return;const d=await r.json();parentData={...parentData,teacherName:d.teacherName||''};const label=$('#parentTeacherDirectory');if(label)label.innerHTML='<strong>👩‍🏫 Nauczyciel prowadzący</strong><div>'+esc(parentData.teacherName||'Nauczyciel nie ustawił jeszcze imienia.')+'</div><small class="muted">Lista aktualizuje się automatycznie.</small>';const input=$('#parentTeacherName');if(input){input.value=parentData.teacherName||input.value;input.readOnly=!!parentData.teacherName;}}
   catch{}
 }
+setInterval(()=>{if(currentTab==='messages'){refreshParentTeacher();loadParentMessages();}},20000);
+
 async function loadParentMessages(){
   if(currentTab!=='messages'||!getActiveSession())return;
   await refreshParentTeacher();
@@ -399,7 +401,7 @@ async function loadParentMessages(){
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||'Nie udało się pobrać wiadomości.');
     const messages=Array.isArray(d.messages)?d.messages:[];
-    box.innerHTML=messages.length?messages.map(m=>`<article class="item"><strong>${esc(m.subject||'Bez tematu')}</strong><div class="muted">Od: ${esc(m.from||'')} · ${esc(m.createdAt?new Date(m.createdAt).toLocaleString('pl-PL'):'')}</div><p style="white-space:pre-wrap;margin-bottom:0">${esc(m.message||'')}</p></article>`).join(''):'<p class="muted">Brak wiadomości w skrzynce.</p>';
+    box.innerHTML=messages.length?messages.map(m=>`<article class="item"><strong>${esc(m.subject||'Bez tematu')}</strong><div class="muted">Od: ${esc(m.from||'')} · ${esc(m.createdAt?new Date(m.createdAt).toLocaleString('pl-PL'):'')}</div><p style="white-space:pre-wrap;margin-bottom:0">${esc(m.message||'')}</p><button class="btn danger" type="button" data-parent-delete-message="${esc(m.id)}">Usuń wiadomość</button></article>`).join(''):'<p class="muted">Brak wiadomości w skrzynce.</p>';
   }catch(err){box.innerHTML='<p class="error">'+esc(err.message)+'</p>'}
 }
 
