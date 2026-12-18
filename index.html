@@ -134,6 +134,7 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
     <button data-tab="tests" type="button">📝 Sprawdziany</button>
     <button data-tab="plan" type="button">🗓️ Plan</button>
     <button data-tab="ai" type="button">🐱 Pomocnik AI</button>
+    <button data-tab="messages" type="button">✉️ Wiadomości</button>
   </div>
   <div id="content" class="card"></div>
 </section>
@@ -351,6 +352,48 @@ $('#content').addEventListener('click',e=>{
   const quick=e.target.closest('button[data-ai-prompt]');
   if(quick){const input=$('#parentAiInput');if(input){input.value=quick.dataset.aiPrompt;input.focus();}}
 });
+
+$('#content').addEventListener('submit',async e=>{
+  if(e.target.id!=='parentMessageForm')return;
+  e.preventDefault();
+  const session=getActiveSession();
+  const status=$('#parentMessageStatus');
+  const btn=e.target.querySelector('button[type="submit"]');
+  if(!session)return;
+  btn.disabled=true;status.textContent='Wysyłam wiadomość…';
+  try{
+    const r=await fetch(API_BASE+'/api/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-parent-session':session},
+      body:JSON.stringify({action:'send',to:$('#parentTeacherName').value.trim(),subject:$('#parentMessageSubject').value.trim(),message:$('#parentMessageBody').value.trim()})
+    });
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Nie udało się wysłać wiadomości.');
+    $('#parentMessageBody').value='';
+    status.textContent='Wiadomość wysłana! ✓';
+    await loadParentMessages();
+  }catch(err){status.textContent=err.message;status.classList.add('error')}
+  finally{btn.disabled=false}
+});
+
+async function loadParentMessages(){
+  if(currentTab!=='messages'||!getActiveSession())return;
+  const box=$('#parentInbox');
+  if(!box)return;
+  box.innerHTML='<p class="muted">Ładowanie skrzynki…</p>';
+  try{
+    const r=await fetch(API_BASE+'/api/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-parent-session':getActiveSession()},
+      body:JSON.stringify({action:'inbox'})
+    });
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Nie udało się pobrać wiadomości.');
+    const messages=Array.isArray(d.messages)?d.messages:[];
+    box.innerHTML=messages.length?messages.map(m=>`<article class="item"><strong>${esc(m.subject||'Bez tematu')}</strong><div class="muted">Od: ${esc(m.from||'')} · ${esc(m.createdAt?new Date(m.createdAt).toLocaleString('pl-PL'):'')}</div><p style="white-space:pre-wrap;margin-bottom:0">${esc(m.message||'')}</p></article>`).join(''):'<p class="muted">Brak wiadomości w skrzynce.</p>';
+  }catch(err){box.innerHTML='<p class="error">'+esc(err.message)+'</p>'}
+}
+
 $('#content').addEventListener('submit',async e=>{
   if(e.target.id!=='parentAiForm')return;
   e.preventDefault();
@@ -456,11 +499,21 @@ function renderTab(tab){
     html=plan.length
       ?plan.map(x=>`<div class="item"><strong>${esc(x.day||'')}</strong> · ${esc(x.time||'')} · ${esc(x.topic||x.subject||'')}</div>`).join('')
       :'<p class="muted">Brak planu lekcji.</p>';
+  }else if(tab==='messages'){
+    const parentName=parentData?.parentName||'';
+    html=`<div><h2>✉️ Wiadomości do nauczyciela</h2><p class="muted">Wyślij krótką wiadomość do nauczyciela i sprawdzaj odpowiedzi. Nie wpisuj tu haseł ani wrażliwych danych.</p>
+      <form id="parentMessageForm">
+        <label for="parentTeacherName">Imię nauczyciela</label><input id="parentTeacherName" maxlength="60" required placeholder="Np. Anna">
+        <label for="parentMessageSubject">Temat</label><input id="parentMessageSubject" maxlength="120" required placeholder="Np. Pytanie o pracę domową">
+        <label for="parentMessageBody">Wiadomość</label><textarea id="parentMessageBody" maxlength="5000" rows="5" required placeholder="Napisz wiadomość…"></textarea>
+        <p><button class="btn primary" type="submit">Wyślij wiadomość</button></p><p id="parentMessageStatus" class="muted" aria-live="polite"></p>
+      </form>
+      <hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><h2>📥 Odebrane</h2><div id="parentInbox"><p class="muted">Ładowanie skrzynki…</p></div></div>`;
   }else if(tab==='ai'){
     html=`<div class="ai-chat"><div><h2>🐱 EduKot AI dla rodzica</h2><p class="muted">Asystent korzysta z danych aktualnie wybranego dziecka: ocen, obecności, uwag, sprawdzianów i planu.</p></div><div class="ai-quick"><button type="button" data-ai-prompt="Jak mogę pomóc dziecku przygotować się do sprawdzianu?">📚 Nauka do sprawdzianu</button><button type="button" data-ai-prompt="Jak spokojnie porozmawiać z nauczycielem o trudnościach dziecka?">💬 Rozmowa z nauczycielem</button><button type="button" data-ai-prompt="Podaj pomysły na motywowanie dziecka do nauki bez presji.">⭐ Motywacja</button></div><div class="ai-log" id="aiLog" aria-live="polite">${aiMessages.length?aiMessages.map(m=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}">${esc(m.content)}</div>`).join(''):'<div class="notice">Cześć! Jestem pomocnikiem EduKot dla rodziców. W czym mogę pomóc? 🐾</div>'}</div><form class="ai-form" id="parentAiForm"><textarea id="parentAiInput" maxlength="4000" placeholder="Napisz pytanie…" required></textarea><button class="btn primary" type="submit" ${aiBusy?'disabled':''}>Wyślij</button></form><p class="muted" id="parentAiStatus">Nie wpisuj danych osobowych dziecka ani innych wrażliwych informacji.</p></div>`;
   }
   $('#content').innerHTML=html;
-  if(tab==='ai')$('#aiLog')?.scrollTo(0,$('#aiLog').scrollHeight);
+  if(tab==='ai')$('#aiLog')?.scrollTo(0,$('#aiLog').scrollHeight);\n  if(tab==='messages')loadParentMessages();
 }
 
 async function loadApprovedSession(showFeedback){
