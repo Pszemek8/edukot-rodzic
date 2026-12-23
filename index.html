@@ -132,7 +132,6 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
     <button data-tab="attendance" type="button">✅ Obecności</button>
     <button data-tab="remarks" type="button">⭐ Uwagi</button>
     <button data-tab="tests" type="button">📝 Sprawdziany</button>
-    <button data-tab="plan" type="button">🗓️ Plan</button>
     <button data-tab="ai" type="button">🐱 Pomocnik AI</button>
     <button data-tab="messages" type="button">✉️ Wiadomości</button>
     <button data-tab="settings" type="button">⚙️ Ustawienia</button>
@@ -441,7 +440,6 @@ $('#content').addEventListener('submit',async e=>{
     child:{name:child.name||'Kotek',class:parentData?.klass||'',grades:(Array.isArray(child.grades)?child.grades:[]).slice(-50).map(g=>({value:g.value,subject:g.subject,date:g.date,note:g.note})),remarks:(Array.isArray(child.remarks)?child.remarks:[]).slice(-30).map(x=>({type:x.type,text:x.text||x.note,date:x.date})),points:child.points||{}},
     attendance,
     tests:(Array.isArray(parentData?.tests)?parentData.tests:[]).slice(-30).map(x=>({title:x.title||x.topic,subject:x.subject,date:x.date})),
-    timetable:(Array.isArray(parentData?.timetable)?parentData.timetable:[]).slice(0,50).map(x=>({day:x.day,time:x.time,subject:x.topic||x.subject}))
   };
   aiBusy=true;
   renderTab('ai');
@@ -527,11 +525,6 @@ function renderTab(tab){
     html=tests.length
       ?tests.map(x=>`<div class="item"><strong>${esc(x.title||x.topic||'Sprawdzian')}</strong><div class="muted">${esc(x.date||'')} · ${esc(x.subject||'')}</div></div>`).join('')
       :'<p class="muted">Brak zapowiedzianych sprawdzianów.</p>';
-  }else if(tab==='plan'){
-    const plan=arr(d.timetable).slice().sort((a,b)=>String(a.day).localeCompare(String(b.day))||String(a.time).localeCompare(String(b.time)));
-    html=plan.length
-      ?plan.map(x=>`<div class="item"><strong>${esc(x.day||'')}</strong> · ${esc(x.time||'')} · ${esc(x.topic||x.subject||'')}</div>`).join('')
-      :'<p class="muted">Brak planu lekcji.</p>';
   }else if(tab==='messages'){
     const parentName=parentData?.parentName||'';
     const teacherName=parentData?.teacherName||'';
@@ -546,7 +539,7 @@ function renderTab(tab){
   }else if(tab==='settings'){
     html=`<div><h2>⚙️ Ustawienia konta rodzica</h2><p class="muted">To imię jest przypisane do kodu zaproszenia i będzie widoczne dla nauczyciela w wiadomościach.</p><form id="parentNameSettings"><label for="newParentName">Imię lub nazwa opiekuna</label><input id="newParentName" maxlength="80" minlength="2" required value="${esc(parentData?.parentName||'')}"><p><button class="btn primary" type="submit">Zapisz imię</button></p><p id="parentNameStatus" class="muted" aria-live="polite"></p></form></div>`;
   }else if(tab==='ai'){
-    html=`<div class="ai-chat"><div><h2>🐱 EduKot AI dla rodzica</h2><p class="muted">Asystent korzysta z danych aktualnie wybranego dziecka: ocen, obecności, uwag, sprawdzianów i planu.</p></div><div class="ai-quick"><button type="button" data-ai-prompt="Jak mogę pomóc dziecku przygotować się do sprawdzianu?">📚 Nauka do sprawdzianu</button><button type="button" data-ai-prompt="Jak spokojnie porozmawiać z nauczycielem o trudnościach dziecka?">💬 Rozmowa z nauczycielem</button><button type="button" data-ai-prompt="Podaj pomysły na motywowanie dziecka do nauki bez presji.">⭐ Motywacja</button></div><div class="ai-log" id="aiLog" aria-live="polite">${aiMessages.length?aiMessages.map(m=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}">${esc(m.content)}</div>`).join(''):'<div class="notice">Cześć! Jestem pomocnikiem EduKot dla rodziców. W czym mogę pomóc? 🐾</div>'}</div><form class="ai-form" id="parentAiForm"><textarea id="parentAiInput" maxlength="4000" placeholder="Napisz pytanie…" required></textarea><button class="btn primary" type="submit" ${aiBusy?'disabled':''}>Wyślij</button></form><p class="muted" id="parentAiStatus">Nie wpisuj danych osobowych dziecka ani innych wrażliwych informacji.</p></div>`;
+    html=`<div class="ai-chat"><div><h2>🐱 EduKot AI dla rodzica</h2><p class="muted">Asystent korzysta z danych aktualnie wybranego dziecka: ocen, obecności, uwag, sprawdzianów.</p></div><div class="ai-quick"><button type="button" data-ai-prompt="Jak mogę pomóc dziecku przygotować się do sprawdzianu?">📚 Nauka do sprawdzianu</button><button type="button" data-ai-prompt="Jak spokojnie porozmawiać z nauczycielem o trudnościach dziecka?">💬 Rozmowa z nauczycielem</button><button type="button" data-ai-prompt="Podaj pomysły na motywowanie dziecka do nauki bez presji.">⭐ Motywacja</button></div><div class="ai-log" id="aiLog" aria-live="polite">${aiMessages.length?aiMessages.map(m=>`<div class="ai-msg ${m.role==='user'?'user':'bot'}">${esc(m.content)}</div>`).join(''):'<div class="notice">Cześć! Jestem pomocnikiem EduKot dla rodziców. W czym mogę pomóc? 🐾</div>'}</div><form class="ai-form" id="parentAiForm"><textarea id="parentAiInput" maxlength="4000" placeholder="Napisz pytanie…" required></textarea><button class="btn primary" type="submit" ${aiBusy?'disabled':''}>Wyślij</button></form><p class="muted" id="parentAiStatus">Nie wpisuj danych osobowych dziecka ani innych wrażliwych informacji.</p></div>`;
   }
   $('#content').innerHTML=html;
   if(tab==='ai')$('#aiLog')?.scrollTo(0,$('#aiLog').scrollHeight);
