@@ -59,6 +59,11 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
 .edukot-snow-host{position:relative!important;isolation:isolate}
 .edukot-snow-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;border-radius:inherit}
 </style>
+
+<style>
+#edukotSnowToggle{position:fixed;right:12px;top:12px;z-index:99999;border:1px solid rgba(120,140,170,.35);border-radius:999px;padding:8px 12px;background:rgba(20,25,40,.88);color:#fff;font:600 13px system-ui;box-shadow:0 3px 14px #0003;cursor:pointer;backdrop-filter:blur(8px)}
+body.edukot-snow-off .edukot-snow-canvas{display:none!important}
+</style>
 </head>
 <body>
 <div id="maintenanceScreen" class="maintenance-screen hidden" role="alert" aria-live="assertive">
@@ -644,6 +649,13 @@ if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serv
 </script>
 <script>
 (()=> {
+  const STORAGE_KEY='edukotSnowEnabled';
+  let enabled=localStorage.getItem(STORAGE_KEY)!=='false';
+  const toggle=document.createElement('button');
+  toggle.id='edukotSnowToggle';toggle.type='button';
+  function syncToggle(){document.body.classList.toggle('edukot-snow-off',!enabled);toggle.textContent=enabled?'❄️ Śnieg: WŁ.':'❄️ Śnieg: WYŁ.';toggle.setAttribute('aria-pressed',String(enabled));}
+  toggle.addEventListener('click',()=>{enabled=!enabled;localStorage.setItem(STORAGE_KEY,String(enabled));syncToggle();if(enabled)scan();});
+  document.body.appendChild(toggle);syncToggle();
   const hosts=new WeakMap();
   function attach(host){
     if(hosts.has(host))return;
@@ -677,11 +689,12 @@ if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serv
   }
   const states=[];
   function scan(){
+    if(!enabled)return;
     document.querySelectorAll('header,button,.btn,[role="button"]').forEach(attach);
   }
   function frame(t){
     for(const s of states){
-      if(!s.host.isConnected)continue;
+      if(!enabled||!s.host.isConnected)continue;
       const {ctx,w,h}=s;const dt=Math.min((t-s.last)/16.67||1,2);s.last=t;
       ctx.clearRect(0,0,w,h);
       if(Math.random()<.65)s.flakes.push({x:Math.random()*w,y:-3,r:.7+Math.random()*1.7,v:.35+Math.random()*.9,dx:(Math.random()-.5)*.4});
