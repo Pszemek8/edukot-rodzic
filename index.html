@@ -56,7 +56,7 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
 </style>
 <style>
 /* Zimowy śnieg na pasku i wszystkich przyciskach */
-.edukot-snow-host{position:relative!important;isolation:isolate}
+.edukot-global-snow{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}\n.edukot-snow-host{position:relative!important;isolation:isolate}
 .edukot-snow-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;border-radius:inherit}
 </style>
 
@@ -658,6 +658,22 @@ if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serv
   const anchor=document.getElementById('lockBtn')||document.getElementById('theme');
   if(anchor)anchor.insertAdjacentElement('afterend',toggle);else document.querySelector('header')?.appendChild(toggle);
   syncToggle();
+  // Osobna warstwa śniegu padającego przez cały ekran.
+  const globalCanvas=document.createElement('canvas');
+  globalCanvas.className='edukot-global-snow';
+  globalCanvas.id='edukotGlobalSnowCanvas';
+  globalCanvas.setAttribute('aria-hidden','true');
+  document.body.prepend(globalCanvas);
+  const globalCtx=globalCanvas.getContext('2d');
+  let globalW=1,globalH=1,globalFlakes=[];
+  function resizeGlobalSnow(){
+    const d=Math.min(window.devicePixelRatio||1,2);
+    globalW=window.innerWidth;globalH=window.innerHeight;
+    globalCanvas.width=Math.round(globalW*d);globalCanvas.height=Math.round(globalH*d);
+    globalCtx.setTransform(d,0,0,d,0,0);
+  }
+  resizeGlobalSnow();
+  window.addEventListener('resize',resizeGlobalSnow);
   const hosts=new WeakMap();
   function attach(host){
     if(hosts.has(host))return;
@@ -695,6 +711,18 @@ if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serv
     document.querySelectorAll('header,button,.btn,[role="button"]').forEach(attach);
   }
   function frame(t){
+    if(enabled){
+      globalCtx.clearRect(0,0,globalW,globalH);
+      const addCount=globalW>700?3:2;
+      for(let i=0;i<addCount;i++)if(Math.random()<.9)globalFlakes.push({x:Math.random()*globalW,y:-5,r:.8+Math.random()*2,v:.7+Math.random()*1.5,dx:(Math.random()-.5)*.55});
+      globalFlakes=globalFlakes.filter(f=>{
+        f.x+=f.dx;f.y+=f.v;
+        if(f.y>globalH+5)return false;
+        globalCtx.fillStyle='rgba(255,255,255,.88)';
+        globalCtx.beginPath();globalCtx.arc(f.x,f.y,f.r,0,Math.PI*2);globalCtx.fill();
+        return true;
+      });
+    }else globalCtx.clearRect(0,0,globalW,globalH);
     for(const s of states){
       if(!enabled||!s.host.isConnected)continue;
       const {ctx,w,h}=s;const dt=Math.min((t-s.last)/16.67||1,2);s.last=t;
@@ -713,7 +741,7 @@ if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serv
         ctx.beginPath();ctx.moveTo(0,h);
         for(let x=0;x<=w;x+=Math.max(3,Math.min(7,w/12))){
           const depth=s.snow.reduce((n,p)=>n+(Math.abs(p.x-x)<5?p.r*.7:0),0);
-          ctx.lineTo(x,Math.max(h-6,h-Math.min(11,depth+1)));
+          ctx.lineTo(x,h-depth-1);
         }
         ctx.lineTo(w,h);ctx.closePath();ctx.fill();
       }
