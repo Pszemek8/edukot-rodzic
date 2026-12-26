@@ -54,6 +54,12 @@ input,textarea{width:100%;border:2px solid var(--line);background:var(--paper);c
 .maintenance-box{width:min(560px,100%);padding:30px 24px;border:1px solid #ffffff44;border-radius:22px;background:#ffffff14;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .maintenance-box .icon{font-size:54px}.maintenance-box h2{color:#fff;font-size:34px}.maintenance-box p{font-size:20px;line-height:1.45}
 </style>
+<style>
+/* Zimowy śnieg na pasku menu — odgarnianie kursorem lub palcem */
+header{position:relative;isolation:isolate}
+header>*:not(#edukotSnowCanvas){position:relative;z-index:2}
+#edukotSnowCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+</style>
 </head>
 <body>
 <div id="maintenanceScreen" class="maintenance-screen hidden" role="alert" aria-live="assertive">
@@ -636,6 +642,61 @@ checkMaintenance();
 setInterval(checkMaintenance,10000);
 
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+</script>
+<script>
+(()=> {
+  const bar=document.querySelector('header');
+  if(!bar || bar.querySelector('#edukotSnowCanvas')) return;
+  const canvas=document.createElement('canvas');
+  canvas.id='edukotSnowCanvas';
+  canvas.setAttribute('aria-hidden','true');
+  bar.appendChild(canvas);
+  const ctx=canvas.getContext('2d');
+  let w=0,h=0,flakes=[],snow=[],last=0;
+  const resize=()=>{
+    const r=bar.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+    w=Math.max(1,r.width);h=Math.max(1,r.height);
+    canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+    canvas.style.width=w+'px';canvas.style.height=h+'px';
+    ctx.setTransform(d,0,0,d,0,0);
+  };
+  const addSnow=(x,y,r)=>snow.push({x,y,r});
+  const erase=(e)=>{
+    const r=bar.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    if(x<0||x>w||y<0||y>h)return;
+    snow=snow.filter(p=>Math.hypot(p.x-x,p.y-y)>24+p.r);
+    ctx.save();ctx.globalCompositeOperation='destination-out';
+    ctx.beginPath();ctx.arc(x,y,27,0,Math.PI*2);ctx.fill();ctx.restore();
+  };
+  bar.addEventListener('pointermove',erase,{passive:true});
+  bar.addEventListener('pointerdown',erase,{passive:true});
+  const frame=(t)=>{
+    const dt=Math.min((t-last)/16.67||1,2);last=t;
+    ctx.clearRect(0,0,w,h);
+    if(Math.random()<.8)flakes.push({x:Math.random()*w,y:-4,r:1+Math.random()*2.2,v:.45+Math.random()*1.15,dx:(Math.random()-.5)*.45});
+    flakes=flakes.filter(f=>{
+      f.x+=f.dx*dt;f.y+=f.v*dt;
+      if(f.y>=h-5){addSnow(f.x,h-4, f.r+1);return false;}
+      ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();
+      return f.y<h+4;
+    });
+    snow=snow.filter(p=>p.x>=0&&p.x<=w&&p.y>=0&&p.y<=h);
+    ctx.fillStyle='rgba(255,255,255,.94)';
+    for(const p of snow){ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}
+    // Delikatna, nierówna warstwa śniegu przy dolnej krawędzi menu.
+    ctx.beginPath();ctx.moveTo(0,h);
+    for(let x=0;x<=w;x+=8){
+      const depth=snow.reduce((n,p)=>n+(Math.abs(p.x-x)<7?p.r*.65:0),0);
+      ctx.lineTo(x,Math.max(h-9, h-Math.min(18,depth+2)));
+    }
+    ctx.lineTo(w,h);ctx.closePath();ctx.fill();
+    requestAnimationFrame(frame);
+  };
+  resize();
+  if('ResizeObserver'in window)new ResizeObserver(resize).observe(bar);
+  else window.addEventListener('resize',resize);
+  requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>
